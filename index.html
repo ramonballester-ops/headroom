@@ -299,6 +299,34 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
 .pcs-count { font-size: 12px; }
 .pcs-form { flex-wrap: wrap; margin-bottom: 8px; }
 
+/* ---- action items popup (every open) ---- */
+body.act-open { overflow: hidden; }
+#actions-pop {
+  position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, 0.72);
+  display: flex; align-items: center; justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+}
+.act-box {
+  width: 100%; max-width: 420px; max-height: 100%; overflow-y: auto;
+  background: var(--panel); border: 1px solid #3A4356; border-radius: 10px; padding: 16px;
+}
+.act-box h2 { font-size: 16px; margin: 0 0 12px; letter-spacing: 0.08em; }
+.act-card { background: #232A36; border-left: 4px solid #6C51B4; border-radius: 6px; padding: 12px; margin-bottom: 10px; }
+.act-card.act-xday { border-left-color: var(--green); }
+.act-q { font-size: 15px; font-weight: 600; }
+.act-sub { font-size: 13px; color: var(--ink-dim); margin-top: 4px; }
+.act-sub + .act-q { margin-top: 12px; }
+.act-sub.urgent { color: #FF8A80; }
+.act-yn { display: flex; gap: 8px; margin-top: 10px; }
+.act-btn {
+  flex: 1; min-height: 44px; font: inherit; font-size: 15px; cursor: pointer;
+  background: #1C2230; color: var(--ink); border: 1px solid #3A4356; border-radius: 6px;
+}
+.act-btn.yes { background: var(--green); border-color: var(--green); color: #10141C; font-weight: 700; }
+.act-btn.no { background: var(--red); border-color: var(--red); color: #fff; font-weight: 700; }
+.act-ok { width: 100%; min-height: 44px; font-size: 15px; }
+.act-ok:disabled { opacity: 0.5; }
+
 /* Phone portrait: always show the full 7-day week — cards compress instead of scrolling */
 @media (max-width: 760px) {
   body { font-size: 12px; }
@@ -354,7 +382,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
 <meta name="theme-color" content="#0F1115">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script type="application/json" id="build-info">{"built":"2026-12-17T17:47:28.198Z","shell":true}</script>
+<script type="application/json" id="build-info">{"built":"2026-12-17T17:56:01.701Z","shell":true}</script>
 <script type="application/json" id="data-legs">[]</script>
 <script type="application/json" id="data-days">[]</script>
 <script type="application/json" id="data-months">[]</script>
@@ -2540,7 +2568,40 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     return { nextRun: run, date, xdayStart: E.epochAt(date, 0) };
   }
 
-  const PCS = { MONTHLY_EVENTS, VACATION_ROUNDS, RUN_MINUTES, eventsForMonth, upcoming, xdayMove, lastDayOfMonth, nextRun, nearestMovableXday };
+  /* Action items for the opening popup: the bids whose window is open right now.
+   * Each has a stable id so a "Yes, done" answer sticks to that one bid.
+   *   monthly PBS bid   4th 1800E → 11th 1800E (§23 B. 1.)
+   *   golden day bid    17th 1800E → 19th 0800E. The contract gives only the
+   *                     close; the start is when adjusted lines become viewable.
+   *   vacation rounds   open day → close (§7 C. 2.); date-only closes run to
+   *                     the end of that day. */
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+    'August', 'September', 'October', 'November', 'December'];
+  function actionItems(nowMs) {
+    const ym = E.fmtDate(nowMs).slice(0, 7);
+    const year = +ym.slice(0, 4);
+    const nextYm = E.addDays(ym + '-' + pad2(lastDayOfMonth(ym)), 1).slice(0, 7);
+    const nextName = MONTHS[+nextYm.slice(5) - 1];
+    const all = [
+      { id: 'BID-' + nextYm, question: 'Have you completed your ' + nextName + ' bid?',
+        opens: E.epochAt(ym + '-04', 18 * 60), closes: E.epochAt(ym + '-11', 18 * 60) },
+      { id: 'GOLD-' + nextYm, question: 'Have you bid your ' + nextName + ' golden days?',
+        opens: E.epochAt(ym + '-17', 18 * 60), closes: E.epochAt(ym + '-19', 8 * 60) }
+    ];
+    for (const r of VACATION_ROUNDS) {
+      const date = year + '-' + r.closes;
+      const min = (VACATION_CLOSE_MIN[year] || {})[r.n];
+      all.push({ id: 'VAC-' + year + '-' + r.n,
+        question: 'Have you bid your ' + r.name.toLowerCase() + ' vacation?',
+        opens: E.epochAt(year + '-' + r.opens, 0),
+        closes: min == null ? E.epochAt(E.addDays(date, 1), 0) : E.epochAt(date, min),
+        closeDate: date, allDay: min == null });
+    }
+    return all.filter((a) => a.opens <= nowMs && nowMs < a.closes)
+      .sort((a, b) => a.closes - b.closes);
+  }
+
+  const PCS = { actionItems, MONTHLY_EVENTS, VACATION_ROUNDS, RUN_MINUTES, eventsForMonth, upcoming, xdayMove, lastDayOfMonth, nextRun, nearestMovableXday };
   if (typeof module !== 'undefined' && module.exports) module.exports = PCS;
   global.PCS = PCS;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3924,6 +3985,106 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     if (panel && panel.classList.contains('active') && !document.querySelector('#pcs-events .day-card.expanded')) renderPCS();
   }, 60000);
 
+  /* ---------- action items popup — shown every time the app is opened ----------
+   * X-day line is information; each open bid needs a Yes or No before the popup
+   * closes. Yes is remembered on this device; No asks again at the next open. */
+  const ACTIONS_KEY = 'rolling_thunder_actions_v1';
+  const REOPEN_AFTER_MS = 15 * 60000; // back from the background after this long = a new open
+  let actionsDone = {};
+  try { actionsDone = JSON.parse(localStorage.getItem(ACTIONS_KEY)) || {}; } catch (e) { /* storage denied */ }
+  function saveAction(id, done) {
+    if (done) actionsDone[id] = Date.now(); else delete actionsDone[id];
+    for (const k of Object.keys(actionsDone)) if (Date.now() - actionsDone[k] > 120 * 86400000) delete actionsDone[k];
+    try { localStorage.setItem(ACTIONS_KEY, JSON.stringify(actionsDone)); } catch (e) { /* storage denied */ }
+  }
+  function dayText(dateStr) {
+    const C = window.Calendar;
+    return C.DOW_NAMES[C.dow(dateStr)] + ' ' + (+dateStr.slice(8)) + ' ' + C.MONTH_NAMES[+dateStr.slice(5, 7) - 1].slice(0, 3);
+  }
+  function timeText(ms) { return E.fmtClock(ms).replace(':', '') + 'E ' + dayText(E.fmtDate(ms)); }
+
+  function xdayCard(now) {
+    const P = window.PCS;
+    const card = el('div', 'act-card act-xday');
+    const xm = P.nearestMovableXday(now);
+    const line = (dateStr, head, his) => {
+      const r = P.xdayMove(dateStr, now, store.bid_periods);
+      card.appendChild(el('div', 'act-q', head + dayText(dateStr)));
+      const sub = el('div', 'act-sub', 'Submit before the ' + timeText(r.lastRun) + ' run · ' + fmtCountdown(r.lastRun - now));
+      // red only for his own X-day: the generic line is always within a day of locking
+      if (his && r.lastRun - now < 86400000) sub.classList.add('urgent');
+      card.appendChild(sub);
+      if (r.lastSix) card.appendChild(el('div', 'act-sub', 'Last six days of the month: not granted during the PBS award'));
+    };
+    // his own next X-day on or after that date, when a schedule is loaded
+    const isX = (d) => ['XX', 'GOLDEN'].includes(d.type);
+    const mine = store.days.filter((d) => isX(d) && d.date >= xm.date).map((d) => d.date).sort()[0];
+    line(xm.date, 'Earliest X-day you can still move: ', mine === xm.date);
+    if (mine && mine !== xm.date) line(mine, 'Your next movable X-day: ', true);
+    else if (mine) card.appendChild(el('div', 'act-sub', 'That is one of your X-days'));
+    return card;
+  }
+
+  function showActions() {
+    const old = $('actions-pop');
+    if (old) old.remove();
+    const now = Date.now();
+    const items = window.PCS.actionItems(now);
+    const answers = {};
+    for (const it of items) if (actionsDone[it.id]) answers[it.id] = true;
+
+    const pop = el('div'); pop.id = 'actions-pop';
+    const box = el('div', 'act-box');
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'act-title');
+    const title = el('h2', null, 'ACTION ITEMS'); title.id = 'act-title';
+    box.appendChild(title);
+    box.appendChild(xdayCard(now));
+
+    const ok = el('button', 'btn act-ok', ''); ok.type = 'button';
+    const refresh = () => {
+      const left = items.filter((it) => answers[it.id] == null).length;
+      ok.disabled = left > 0;
+      ok.textContent = left ? 'Answer ' + left + ' more' : 'OK';
+    };
+    for (const it of items) {
+      const card = el('div', 'act-card');
+      card.appendChild(el('div', 'act-q', it.question));
+      const when = it.allDay ? dayText(it.closeDate) + ' · ' + eventCountdown({ allDay: true, t: E.epochAt(it.closeDate, 0) }, now)
+        : timeText(it.closes) + ' · ' + fmtCountdown(it.closes - now);
+      const sub = el('div', 'act-sub', 'Closes ' + when);
+      card.appendChild(sub);
+      const row = el('div', 'act-yn');
+      const yes = el('button', 'act-btn', 'Yes'), no = el('button', 'act-btn', 'No');
+      const paint = () => {
+        yes.classList.toggle('yes', answers[it.id] === true); yes.setAttribute('aria-pressed', answers[it.id] === true);
+        no.classList.toggle('no', answers[it.id] === false); no.setAttribute('aria-pressed', answers[it.id] === false);
+        sub.classList.toggle('urgent', answers[it.id] !== true && it.closes - now < 86400000);
+      };
+      const set = (v) => { answers[it.id] = v; saveAction(it.id, v); paint(); refresh(); };
+      yes.type = no.type = 'button';
+      yes.onclick = () => set(true); no.onclick = () => set(false);
+      paint();
+      row.appendChild(yes); row.appendChild(no);
+      card.appendChild(row);
+      box.appendChild(card);
+    }
+    refresh();
+    ok.onclick = () => { pop.remove(); document.body.classList.remove('act-open'); };
+    box.appendChild(ok);
+    pop.appendChild(box);
+    document.body.appendChild(pop);
+    document.body.classList.add('act-open');
+  }
+
+  // iOS keeps the app alive in the background, so coming back to it counts as
+  // opening it — but not after a quick hop to copy something out of iCrew
+  let hiddenAt = null;
+  function onVisibility() {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt != null && Date.now() - hiddenAt >= REOPEN_AFTER_MS) showActions();
+    hiddenAt = null;
+  }
+
   function closeMonth(m) {
     const s = E.scorecard(m);
     const line = [s.pay, s.offense, s.defense].map((x) => x == null ? '—' : x.toFixed(2)).join(' · ');
@@ -3963,6 +4124,8 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     $('import-file').onchange = importFile;
     $('backup-btn').onclick = downloadBackup;
     showTab('calendar');
+    showActions();
+    document.addEventListener('visibilitychange', onVisibility);
 
     // offline engine — hosted shell only (no-op for the file:// personal build)
     if (isShell() && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
