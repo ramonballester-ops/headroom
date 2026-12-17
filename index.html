@@ -52,7 +52,7 @@ body {
 #sanity-banner.active { display: block; }
 
 /* Tabs wrap rather than overflow: an overflowing tab row was the one thing
- * wider than the phone, and iOS shrank the whole page to fit it (Ramon, 2026-09-20). */
+ * wider than the phone, and iOS shrank the whole page to fit it (owner, 2026-09-20). */
 .tab-bar { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 16px; border-bottom: 1px solid #2A3040; }
 .tab-btn {
   background: none; border: none; color: var(--ink-dim);
@@ -354,7 +354,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
 <meta name="theme-color" content="#0F1115">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script type="application/json" id="build-info">{"built":"2026-11-23T04:35:05.676Z","shell":true}</script>
+<script type="application/json" id="build-info">{"built":"2026-12-17T17:15:00.725Z","shell":true}</script>
 <script type="application/json" id="data-legs">[]</script>
 <script type="application/json" id="data-days">[]</script>
 <script type="application/json" id="data-months">[]</script>
@@ -693,7 +693,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
       out.offense = m.premium_minutes / m.baseline_minutes; out.computed.offense = true;
     } else if (r.offense != null) out.offense = r.offense;
 
-    // DEFENSE rule (Ramon, 2026-09-15): a hit happens only when he actually
+    // DEFENSE rule (owner, 2026-09-15): a hit happens only when he actually
     // flies a trip or sits a simulator on a reserve work day — that is the
     // credit in the Time Card's RES CREDIT column. Unused LC/SC days earn no
     // credit and therefore cost nothing here; sick credit is carved out.
@@ -811,7 +811,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
    * qualify — the trip is still going. Returns { 'YYYY-MM-DD': { rotation,
    * blockIn(epoch), flight } }. Deadheads count: the landing is physical. */
   function landingDays(legs) {
-    // Rule (widened 2026-11-22, Ramon): the landing day is the date of the
+    // Rule (widened 2026-11-22, owner): the landing day is the date of the
     // rotation's FINAL block-in whenever the rotation began on an earlier date
     // — a multi-day trip ending at 09:53 is a partial-work day whether or not
     // that last leg itself crossed midnight (0642: JFK 07:52 → ATL 09:53 on the
@@ -835,7 +835,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
 
   /* Deadhead legs blocking in on DATE (display zone). Deadheads never touch
    * the 672h math (countable() drops them) but the pilot was still in a seat —
-   * the calendar marks them dimly so a deadhead home is visible (Ramon,
+   * the calendar marks them dimly so a deadhead home is visible (owner,
    * 2026-11-22: "the deadhead on the 14th clearly appears on the rotation"). */
   function deadheadsOn(legs, dateStr) {
     return (legs || []).filter((l) => l.deadhead && l.block_in != null && fmtDate(blockInMs(l)) === dateStr)
@@ -843,7 +843,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
   }
 
   /* Should DATE be drawn as a landing day? Only when the rotation actually
-   * ENDS that day (Ramon, 2026-11-22: a pendant means partial work then off —
+   * ENDS that day (owner, 2026-11-22: a pendant means partial work then off —
    * never a trip in progress). LANDING = landingDays(legs)[date]; REC = the
    * schedule's record for the date; NEXT = the record for the day after.
    * - no landing from the legs → no.
@@ -921,8 +921,8 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
   const STAT_TYPE = {
     PVAC: 'VAC', SVAC: 'VAC', TVAC: 'VAC', IVD: 'VAC',
     SICK: 'SICK', PJRY: 'PJRY', ADJ: 'ADJ',
-    SC00: 'SC', SC01: 'SC', SC02: 'SC',   // pre-posted short calls on the award (Ramon, 2026-11-22)
-    SCC: 'SC'   // short-call conversion — the CALL column carries the window start (".1000"); orange on the calendar (Ramon, 2026-11-22: 9–11 Nov were painting as LC)
+    SC00: 'SC', SC01: 'SC', SC02: 'SC',   // pre-posted short calls on the award (owner, 2026-11-22)
+    SCC: 'SC'   // short-call conversion — the CALL column carries the window start (".1000"); orange on the calendar
   };
   const STAT_LABEL = {
     PVAC: 'primary vacation', SVAC: 'secondary vacation', TVAC: 'vacation (TVAC)',
@@ -1648,7 +1648,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     return kept.concat(incoming).sort((a, b) => a.date.localeCompare(b.date));
   }
 
-  /* A pasted rotation is reality for the days it occupies (Ramon, 2026-11-22:
+  /* A pasted rotation is reality for the days it occupies (owner, 2026-11-22:
    * "the complete rotation should be manifest on the calendar"). Every date
    * from the first departure to the final block-in becomes a TRIP day of that
    * rotation; the day's previous code (LC/XX/PB/REST…) survives as the overlay
@@ -1686,8 +1686,8 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
   /* One-time repairs to day records saved by older builds. v1.6.4 taught the
    * schedule parser that STAT "SCC" = short call; pastes before that typed
    * those days LC but still saved the status code, so they can be retyped
-   * here without a re-paste (Ramon, 2026-11-22: October short calls read LC
-   * while November's read SC — "stay consistent"). Pure; idempotent. */
+   * here without a re-paste (owner, 2026-11-22: older imports read LC
+   * while newer ones read SC — "stay consistent"). Pure; idempotent. */
   function migrateDays(days) {
     return (days || []).map((d) => (d && d.type === 'LC' && /^SC(C|0[0-2])$/.test(d.stat || '')) ? Object.assign({}, d, { type: 'SC' }) : d);
   }
@@ -1720,7 +1720,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
   const TYPE_BG = {
     TRIP: '#1B3E77',                                   // navy — rotation actually flown
     LC: '#6FBCDE', PR: '#6FBCDE', REST: '#6FBCDE', ADJ: '#6FBCDE',   // light blue
-    PB: '#B7A97D',                                     // payback day AWARDED over an LC day — a lighter tan: reads as an off day (X-day family), shade says "awarded" (Ramon, 2026-09-14)
+    PB: '#B7A97D',                                     // payback day AWARDED over an LC day — a lighter tan: reads as an off day (X-day family), shade says "awarded" (owner, 2026-09-14)
     PJRY: '#6FBCDE', JURY: '#6FBCDE',                  // paid jury duty — baby blue in MyCrew (verified 2026-08-20), not tan
     XX: '#8B7C4E', GOLDEN: '#8B7C4E', VAC: '#8B7C4E', // tan
     SC: '#E8792F',                                     // orange — SHORT CALL reserve (MyCrew orange). NOT sick — sick days count as credit and stay light blue.
@@ -2011,7 +2011,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     return begun.length ? begun[begun.length - 1] : scored[scored.length - 1];
   }
 
-  /* Month picker (Ramon, 2026-09-20): the hero and the chart follow a chosen
+  /* Month picker (owner, 2026-09-20): the hero and the chart follow a chosen
    * month. Default = the month in progress; any month that has STARTED can be
    * chosen; a future or unknown choice falls back to the default. */
   function hasBegun(x, todayStr) {
@@ -2353,7 +2353,8 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
  * Source of every date and rule: Delta Pilot Working Agreement
  * (August 2025 print), Section 23 B (timing of scheduling events),
  * Section 23 E (PCS), Section 12 M. 8.–10. (X-day moves),
- * Section 23 V (reserves-required formula).
+ * Section 23 V (reserves-required formula), Section 7 C. 2. (annual
+ * vacation bid schedule).
  *
  * Doctrine (same as the rest of the app): planning aid ONLY.
  * DBMS/PCS and Crew Scheduling are authoritative. The grant of an
@@ -2390,6 +2391,44 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     { day: 'last', min: 23 * 60 + 59, kind: 'deadline', code: 'BANK', short: 'bank deadline', label: 'Bank transactions deadline', detail: '2359E on the last day of the bid period.' }
   ];
 
+  /* Annual vacation bid schedule (PWA §7 C. 2.) — same calendar dates every
+   * year, for the vacation year that starts 1 April. The contract gives DATES
+   * ONLY, no clock times, so these are all-day events and the UI must not print
+   * a time for them. Each round's award day is also the next round's posting day. */
+  const VACATION_ROUNDS = [
+    { n: 1, name: 'Primary', opens: '01-01', closes: '01-08', awarded: '01-12' },
+    { n: 2, name: 'Secondary', opens: '01-12', closes: '01-19', awarded: '01-23' },
+    { n: 3, name: 'Tertiary', opens: '01-23', closes: '01-30', awarded: '02-03' },
+    { n: 4, name: 'Quaternary', opens: '02-03', closes: '02-10', awarded: '02-14' },
+    { n: 5, name: 'Quinary', opens: '02-14', closes: '02-21', awarded: '02-25' }
+  ];
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dayMon(md) { return +md.slice(3) + ' ' + MON[+md.slice(0, 2) - 1]; }
+
+  function vacationEvents(year) {
+    const out = [];
+    const vy = 'vacation year 1 Apr ' + year + ' – 31 Mar ' + (year + 1);
+    const add = (md, kind, code, short, label, detail) => {
+      const date = year + '-' + md;
+      out.push({ t: E.epochAt(date, 0), date, label, detail, kind, code, short, allDay: true });
+    };
+    VACATION_ROUNDS.forEach((r, i) => {
+      const prev = VACATION_ROUNDS[i - 1];
+      const span = r.name + ' window: ' + dayMon(r.opens) + ' – ' + dayMon(r.closes) + ', awards ' + dayMon(r.awarded) + '.';
+      add(r.opens, 'info', 'VAC' + r.n,
+        (prev ? prev.name + ' awarded · ' : '') + r.name + ' vac bid opens',
+        (prev ? prev.name + ' vacation awarded; ' : '') + r.name + ' vacation bidding opens',
+        span + ' For ' + vy + '.' + (prev ? '' : ' You bid in the category you hold on 31 Jan.'));
+      add(r.closes, 'deadline', 'VAC' + r.n, r.name + ' vac bid closes',
+        r.name.toUpperCase() + ' VACATION BIDDING CLOSES',
+        span + ' For ' + vy + '. The contract gives no closing time — check DBMS, or bid the day before.');
+    });
+    const last = VACATION_ROUNDS[VACATION_ROUNDS.length - 1];
+    add(last.awarded, 'info', 'VAC' + last.n, last.name + ' vac awarded', last.name + ' vacation awarded',
+      'Last round for ' + vy + '. From here changes go through the monthly vacation move-ups.');
+    return out;
+  }
+
   function lastDayOfMonth(ym) { // 'YYYY-MM' → 28..31
     const y = +ym.slice(0, 4), m = +ym.slice(5, 7);
     return new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -2404,6 +2443,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
       const date = ym + '-' + pad2(day);
       out.push({ t: E.epochAt(date, ev.min), date, label: ev.label, detail: ev.detail, kind: ev.kind, code: ev.code, short: ev.short });
     }
+    for (const ev of vacationEvents(+ym.slice(0, 4))) if (ev.date.slice(0, 7) === ym) out.push(ev);
     return out;
   }
 
@@ -2414,7 +2454,9 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     const nextYm = E.addDays(ym + '-' + pad2(lastDayOfMonth(ym)), 1).slice(0, 7);
     const all = eventsForMonth(ym).concat(eventsForMonth(nextYm));
     all.sort((a, b) => a.t - b.t);
-    for (const ev of all) ev.past = ev.t <= nowMs;
+    // an all-day event has no known clock time: it stays live until its day is over
+    const today = E.fmtDate(nowMs);
+    for (const ev of all) ev.past = ev.allDay ? ev.date < today : ev.t <= nowMs;
     return all;
   }
 
@@ -2490,7 +2532,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     return { nextRun: run, date, xdayStart: E.epochAt(date, 0) };
   }
 
-  const PCS = { MONTHLY_EVENTS, RUN_MINUTES, eventsForMonth, upcoming, xdayMove, lastDayOfMonth, nextRun, nearestMovableXday };
+  const PCS = { MONTHLY_EVENTS, VACATION_ROUNDS, RUN_MINUTES, eventsForMonth, upcoming, xdayMove, lastDayOfMonth, nextRun, nearestMovableXday };
   if (typeof module !== 'undefined' && module.exports) module.exports = PCS;
   global.PCS = PCS;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -2835,7 +2877,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
   }
   function initSelectedMonths() {
     // Startup view = CURRENT month only, plus NEXT month once its data exists
-    // (Ramon 2026-08-30: never make him deselect history; the chips still
+    // (owner 2026-08-30: never make him deselect history; the chips still
     // reach every older month on demand). Runs AFTER loadData so the
     // next-month check can see whether that schedule has been pasted yet.
     const ym = E.fmtDate(Date.now()).slice(0, 7);
@@ -3022,6 +3064,13 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     return 'in ' + m + 'm';
   }
 
+  // all-day events (vacation bid rounds) have a date but no published clock time
+  function eventCountdown(ev, now) {
+    if (!ev.allDay) return fmtCountdown(ev.t - now);
+    const days = Math.round((ev.t - E.epochAt(E.fmtDate(now), 0)) / 86400000);
+    return days <= 0 ? 'TODAY' : 'in ' + days + 'd';
+  }
+
   // PCS clock rendered as month grids — same tiles as the headroom calendar.
   // Event days carry a badge + countdown; tap a tile for the full story.
   function renderPCS() {
@@ -3182,8 +3231,8 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
       }
       body.appendChild(top);
       for (const ev of evs) {
-        body.appendChild(el('div', 'day-label', E.fmtClock(ev.t) + 'E · ' + ev.short.toUpperCase()));
-        const fig = el('div', 'seg-fig pcs-count', ev.past ? '✓ done' : fmtCountdown(ev.t - now));
+        body.appendChild(el('div', 'day-label', (ev.allDay ? '' : E.fmtClock(ev.t) + 'E · ') + ev.short.toUpperCase()));
+        const fig = el('div', 'seg-fig pcs-count', ev.past ? '✓ done' : eventCountdown(ev, now));
         if (!ev.past) fig.style.color = isNext ? '#E5C33C' : '#EDF1F8';
         body.appendChild(fig);
       }
@@ -3231,7 +3280,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
       for (const ev of (evs || [])) {
         amp.appendChild(el('div', 'amp-line amp-strong', ev.label));
         amp.appendChild(el('div', 'amp-line', ev.detail));
-        amp.appendChild(el('div', 'amp-line amp-dim', ev.past ? 'passed' : 'countdown: ' + fmtCountdown(ev.t - now)));
+        amp.appendChild(el('div', 'amp-line amp-dim', ev.past ? 'passed' : 'countdown: ' + eventCountdown(ev, now)));
       }
       // X-day move math for this date (future dates only — the past can't move)
       if (dateStr > E.fmtDate(tapNow)) {
