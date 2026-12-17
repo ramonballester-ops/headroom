@@ -354,7 +354,7 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
 <meta name="theme-color" content="#0F1115">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script type="application/json" id="build-info">{"built":"2026-12-17T17:15:00.725Z","shell":true}</script>
+<script type="application/json" id="build-info">{"built":"2026-12-17T17:47:28.198Z","shell":true}</script>
 <script type="application/json" id="data-legs">[]</script>
 <script type="application/json" id="data-days">[]</script>
 <script type="application/json" id="data-months">[]</script>
@@ -2402,15 +2402,19 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
     { n: 4, name: 'Quaternary', opens: '02-03', closes: '02-10', awarded: '02-14' },
     { n: 5, name: 'Quinary', opens: '02-14', closes: '02-21', awarded: '02-25' }
   ];
+  // Closing times published outside the contract: year → round → minutes, Eastern.
+  // 2027: ALPA Contract Awareness Bulletin 26-08 (17 Dec 2026) gives one for
+  // Primary only. A round or year not listed here stays date-only.
+  const VACATION_CLOSE_MIN = { 2027: { 1: 23 * 60 + 59 } };
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function dayMon(md) { return +md.slice(3) + ' ' + MON[+md.slice(0, 2) - 1]; }
 
   function vacationEvents(year) {
     const out = [];
     const vy = 'vacation year 1 Apr ' + year + ' – 31 Mar ' + (year + 1);
-    const add = (md, kind, code, short, label, detail) => {
+    const add = (md, kind, code, short, label, detail, min) => {
       const date = year + '-' + md;
-      out.push({ t: E.epochAt(date, 0), date, label, detail, kind, code, short, allDay: true });
+      out.push({ t: E.epochAt(date, min || 0), date, label, detail, kind, code, short, allDay: min == null });
     };
     VACATION_ROUNDS.forEach((r, i) => {
       const prev = VACATION_ROUNDS[i - 1];
@@ -2419,9 +2423,13 @@ tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--
         (prev ? prev.name + ' awarded · ' : '') + r.name + ' vac bid opens',
         (prev ? prev.name + ' vacation awarded; ' : '') + r.name + ' vacation bidding opens',
         span + ' For ' + vy + '.' + (prev ? '' : ' You bid in the category you hold on 31 Jan.'));
+      const closeMin = (VACATION_CLOSE_MIN[year] || {})[r.n];
       add(r.closes, 'deadline', 'VAC' + r.n, r.name + ' vac bid closes',
         r.name.toUpperCase() + ' VACATION BIDDING CLOSES',
-        span + ' For ' + vy + '. The contract gives no closing time — check DBMS, or bid the day before.');
+        span + ' For ' + vy + '. ' + (closeMin == null
+          ? 'No closing time published for this round — check the Vacation Bidding Tool, or bid the day before.'
+          : 'Closes ' + E.fmtClock(E.epochAt(year + '-' + r.closes, closeMin)).replace(':', '') + 'E.') +
+        (r.n === 1 ? ' Want 48 hours free before it (PVPP)? Select that in this bid.' : ''), closeMin);
     });
     const last = VACATION_ROUNDS[VACATION_ROUNDS.length - 1];
     add(last.awarded, 'info', 'VAC' + last.n, last.name + ' vac awarded', last.name + ' vacation awarded',
