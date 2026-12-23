@@ -148,7 +148,8 @@ body {
 }
 .seg-ev { font-size: 9px; opacity: 0.9; padding: 1px 0; }
 .seg-ev.dh { opacity: 0.55; font-style: italic; }  /* deadhead: visible, never counted */
-.day-note { font-size: 9px; opacity: 0.8; margin-top: 3px; }
+/* a closed tile carries badges and figures only; the words show when it is opened */
+.day-card:not(.expanded) .day-label, .day-card:not(.expanded) .seg-ev { display: none; }
 
 .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; color: var(--ink-dim); font-size: 11px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
@@ -203,6 +204,9 @@ tr.provisional .sc-num.sc-best { color: var(--yellow); }
 .sc-delta { font-variant-numeric: tabular-nums; }
 .prov-num { font-style: italic; color: var(--yellow); }
 tr.sc-avg td { border-top: 1px solid #2A3040; border-bottom: none; color: var(--lblue); }
+.sc-rec { margin-right: 8px; white-space: nowrap; }
+.sc-rec.best { color: var(--green); }
+.sc-rec.worst { color: #F0776B; }
 .sc-close { font-size: 10px; padding: 2px 8px; margin-left: 8px; }
 
 /* ---- trip sizer ---- */
@@ -345,8 +349,6 @@ body.act-open { overflow: hidden; }
   .day-label { font-size: 5.5px; letter-spacing: 0.06em; margin: 2px 0 0; }
   .seg-fig { font-size: 10.5px; }
   .seg-ev { font-size: 6.5px; line-height: 1.25; word-break: break-word; }
-  .day-note { display: none; }
-  .day-card.expanded .day-note { display: block; }
   .amp-head { font-size: 7.5px; }
   .amp-line { font-size: 7px; line-height: 1.45; }
   .day-card.expanded .day-label { font-size: 7px; }
@@ -369,7 +371,6 @@ body.act-open { overflow: hidden; }
 .day-card.expanded .day-label { font-size: 9px; }
 .day-card.expanded .seg-fig { font-size: 16px; }
 .day-card.expanded .seg-ev { font-size: 11px; line-height: 1.35; }
-.day-card.expanded .day-note { font-size: 10.5px; }
 .day-card.expanded .amp-head { font-size: 11px; }
 .day-card.expanded .amp-line { font-size: 10.5px; line-height: 1.45; }
 
@@ -382,7 +383,7 @@ body.act-open { overflow: hidden; }
 <meta name="theme-color" content="#0F1115">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script type="application/json" id="build-info">{"built":"2026-12-17T17:56:01.701Z","shell":true}</script>
+<script type="application/json" id="build-info">{"built":"2026-12-23T19:32:38.702Z","shell":true}</script>
 <script type="application/json" id="data-legs">[]</script>
 <script type="application/json" id="data-days">[]</script>
 <script type="application/json" id="data-months">[]</script>
@@ -1757,14 +1758,6 @@ body.act-open { overflow: hidden; }
   const DARK_TEXT_TYPES = { LC: 1, PB: 1, PR: 1, REST: 1, ADJ: 1, XX: 1, GOLDEN: 1, PJRY: 1, JURY: 1, VAC: 1, SC: 1, SICK: 1 };
   const TYPE_LABEL = { GOLDEN: '**', TRIP: 'TRIP', LC: 'LC', PB: 'PB', PR: 'PR', REST: 'REST', XX: 'XX', PJRY: 'PJRY', JURY: 'JURY', VAC: 'VAC', SC: 'SC', SCC: 'SCC', ADJ: 'ADJ', SICK: 'SICK' };
 
-  // OFF = the day is the pilot's (offense — sellable). DEF = company's to use.
-  function offDef(rec) {
-    if (!rec) return null;
-    if (rec.type === 'TRIP') return null;
-    if (rec.type === 'LC' || rec.type === 'REST' || rec.type === 'ADJ' || rec.type === 'SC') return 'DEF';
-    return 'OFF';
-  }
-
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -1893,9 +1886,6 @@ body.act-open { overflow: hidden; }
       body.appendChild(tip);
     }
 
-    const od = offDef(rec);
-    body.appendChild(el('div', 'day-label', (od ? od + ' · ' : '') + 'HEADROOM'));
-
     // one headroom figure per segment, stacked in time order,
     // with the event clock between them
     const stack = el('div', 'day-stack');
@@ -1907,7 +1897,8 @@ body.act-open { overflow: hidden; }
       } else {
         const e = item.ev;
         stack.appendChild(el('div', 'seg-ev',
-          E.fmtClock(e.t) + ' ' + (e.kind === 'IN' ? '▼IN' : '▲OFF') + ' ' + e.leg.flight));
+          E.fmtClock(e.t) + (e.kind === 'IN' ? ' ▼ ' : ' ▲ ') + e.leg.flight +
+          (e.kind === 'IN' ? ' +' : ' −') + E.fmtHM(e.leg.block_minutes)));
       }
     }
     for (const dh of E.deadheadsOn(ctx.legs, dateStr)) {
@@ -1917,42 +1908,20 @@ body.act-open { overflow: hidden; }
     }
     body.appendChild(stack);
 
-    if (rec && rec.note) {
-      const note = el('div', 'day-note', rec.note.length > 26 ? rec.note.slice(0, 25) + '…' : rec.note);
-      note.title = rec.note;
-      body.appendChild(note);
-    }
     card.appendChild(body);
     card.title = dateStr + ' — ' + seg.segments.map((s) =>
       E.fmtClock(s.from) + '–' + E.fmtClock(s.to === seg.end ? s.to - 1 : s.to) + ' headroom ' + E.fmtHM(s.headroom)).join(' · ');
 
-    // amp panel (revealed on tap): full date, hour-by-hour headroom ranges,
-    // each block-in/age-off with its size, the untruncated note
+    // amp panel (revealed on tap). The opened tile already shows the figures
+    // and the block-in / age-off timeline, so this adds only the date, where a
+    // trip lands, and the day's note.
     makeExpandable(card, () => {
       const amp = el('div');
-      amp.appendChild(el('div', 'amp-head', DOW_NAMES[dow(dateStr)] + ' ' + dateStr +
+      amp.appendChild(el('div', 'amp-head', DOW_NAMES[dow(dateStr)] + ' ' + (+dateStr.slice(8)) + ' ' +
+        MONTH_NAMES[+dateStr.slice(5, 7) - 1].slice(0, 3) +
         (rec && rec.bid_period && rec.bid_period !== ym ? ' · ' + rec.bid_period + ' BP' : '')));
-      for (const s of seg.segments) {
-        const line = el('div', 'amp-line',
-          E.fmtClock(s.from) + '–' + E.fmtClock(s.to === seg.end ? s.to - 1 : s.to) + '  headroom ' + E.fmtHM(s.headroom));
-        line.style.color = E.band(s.headroom);
-        amp.appendChild(line);
-      }
-      for (const item of seg.timeline) {
-        if (item.type !== 'ev') continue;
-        const e = item.ev;
-        amp.appendChild(el('div', 'amp-line', E.fmtClock(e.t) + (e.kind === 'IN'
-          ? ' ▼ ' + e.leg.flight + ' blocks in (+' + E.fmtHM(e.leg.block_minutes) + ')'
-          : ' ▲ ' + e.leg.flight + ' ages off (−' + E.fmtHM(e.leg.block_minutes) + ')')));
-      }
-      for (const dh of E.deadheadsOn(ctx.legs, dateStr)) {
-        amp.appendChild(el('div', 'amp-line amp-dim', E.fmtClock(E.blockInMs(dh)) + ' ▼ ' + dh.flight + ' deadhead ' + dh.pair + ' (' + E.fmtHM(dh.block_minutes) + ', not counted toward the cap)'));
-      }
-      if (land) amp.appendChild(el('div', 'amp-line', E.fmtClock(land.blockIn) + ' ▼ ' + land.rotation + ' lands — trip ends here; the day is yours from block-in'));
+      if (land) amp.appendChild(el('div', 'amp-line', land.rotation + ' lands ' + E.fmtClock(land.blockIn)));
       if (rec && rec.note) amp.appendChild(el('div', 'amp-line amp-note', rec.note));
-      const od2 = offDef(rec);
-      if (od2) amp.appendChild(el('div', 'amp-line amp-dim',
-        od2 === 'OFF' ? 'OFF — your day (sellable)' : 'DEF — company’s day'));
       return amp;
     });
     return card;
@@ -2053,6 +2022,33 @@ body.act-open { overflow: hidden; }
     return heroMonth(scored, todayStr);
   }
 
+  /* Notes column = record tags only: the single best and single worst month on
+   * file for each metric. PAY and O only rise during a month and D only falls,
+   * so an open (provisional) month can already hold the record it is moving
+   * toward but never the opposite one. Compared at the two decimals shown;
+   * ties and excluded months get no tag, and neither does a D of 1.00. */
+  function recordTags(scored) {
+    const tags = {};
+    const NAMES = { pay: 'PAY', offense: 'O', defense: 'D' };
+    for (const k of Object.keys(NAMES)) {
+      const rising = k !== 'defense';
+      for (const kind of ['best', 'worst']) {
+        const high = kind === 'best';
+        const pool = scored.filter((x) => !x.m.excluded && x.s[k] != null &&
+          (x.m.status !== 'provisional' || high === rising));
+        if (pool.length < 3) continue;
+        const vals = pool.map((x) => Math.round(x.s[k] * 100));
+        const ext = high ? Math.max.apply(null, vals) : Math.min.apply(null, vals);
+        const hit = pool.filter((x, i) => vals[i] === ext);
+        if (hit.length !== 1) continue;
+        if (k === 'defense' && high && ext >= 100) continue; // 1.00 is the ceiling, not a record
+        const bp = hit[0].m.bid_period;
+        (tags[bp] = tags[bp] || []).push({ kind, text: kind + ' ' + NAMES[k] });
+      }
+    }
+    return tags;
+  }
+
   function render(container, months, opts) {
     opts = opts || {};
     container.textContent = '';
@@ -2095,6 +2091,7 @@ body.act-open { overflow: hidden; }
     if (scored.length) container.appendChild(trendChart(scored, latest ? latest.m.bid_period : null));
 
     // ---- season groups (by calendar year of bid period; newest first) ----
+    const records = recordTags(scored);
     const years = {};
     for (const x of scored) {
       const y = x.m.bid_period.slice(0, 4);
@@ -2115,14 +2112,15 @@ body.act-open { overflow: hidden; }
         if (m.excluded) tr.classList.add('excluded');
         tr.appendChild(el('td', 'sc-month', m.label));
         if (m.excluded) {
-          const td = el('td', 'sc-excl', 'excluded — ' + (m.note || 'wash'));
+          const td = el('td', 'sc-excl', 'excluded');
           td.colSpan = 4; tr.appendChild(td);
         } else {
           tr.appendChild(numCell(s.pay, s.computed.pay, best(grp, 'pay') === s.pay));
           tr.appendChild(numCell(s.offense, s.computed.offense, best(grp, 'offense') === s.offense));
           tr.appendChild(numCell(s.defense, s.computed.defense, false));
-          const noteTd = el('td', 'sc-note', (m.status === 'provisional' ? '◌ provisional' : '') +
-            (m.note ? (m.status === 'provisional' ? ' · ' : '') + m.note : ''));
+          const noteTd = el('td', 'sc-note');
+          if (m.status === 'provisional') noteTd.appendChild(el('span', 'sc-rec', '◌ provisional'));
+          for (const t of (records[m.bid_period] || [])) noteTd.appendChild(el('span', 'sc-rec ' + t.kind, t.text));
           if (m.status === 'provisional' && opts.onClose) {
             const btn = el('button', 'btn sc-close', 'close month');
             btn.onclick = () => opts.onClose(m);
@@ -2367,7 +2365,7 @@ body.act-open { overflow: hidden; }
     return td;
   }
 
-  const Scorecard = { render, yoyDeltas, fDelta, heroMonth, isEmptyFutureMonth, pickMonth };
+  const Scorecard = { render, recordTags, yoyDeltas, fDelta, heroMonth, isEmptyFutureMonth, pickMonth };
   if (typeof module !== 'undefined' && module.exports) module.exports = Scorecard;
   global.Scorecard = Scorecard;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -2410,13 +2408,13 @@ body.act-open { overflow: hidden; }
    * min: minutes into that day, Eastern
    * kind: 'deadline' (you must act BEFORE this) | 'info' (something appears) */
   const MONTHLY_EVENTS = [
-    { day: 1, min: 8 * 60, kind: 'deadline', code: 'VAC', short: 'vac move-ups close', label: 'Vacation move-ups close', detail: '0800E — last chance to grab a vacation move-up week for next month.' },
-    { day: 4, min: 18 * 60, kind: 'info', code: 'PKG', short: 'bid package out', label: 'Bid package published', detail: 'by 1800E — next month’s rotations, reserve allocation, and line info come out. Bidding window opens.' },
-    { day: 11, min: 18 * 60, kind: 'deadline', code: 'BID', short: 'PBS bidding closes', label: 'PBS LINE BIDDING CLOSES', detail: '1800E — your monthly bid must be in DBMS before this moment.' },
-    { day: 17, min: 18 * 60, kind: 'info', code: 'LINES', short: 'adjusted lines out', label: 'Adjusted lines viewable', detail: 'by 1800E — FAR/PWA time-and-duty adjustments done; final lines visible in DBMS.' },
-    { day: 19, min: 8 * 60, kind: 'deadline', code: 'GOLD', short: 'golden day bids close', label: 'GOLDEN DAY BIDDING CLOSES (reserve)', detail: '0800E — golden-day preferences must be in. Award is viewable by 1800E the same day.' },
-    { day: 20, min: 7 * 60, kind: 'deadline', code: 'PCS·1', short: 'first PCS run', label: 'First PCS run for next month', detail: '0700E — requests (white slips, X-day moves, swaps…) entered before this run are in the FIRST processing pass. Runs continue daily at 0700 / 1200 / 1700 / 2200E.' },
-    { day: 'last', min: 23 * 60 + 59, kind: 'deadline', code: 'BANK', short: 'bank deadline', label: 'Bank transactions deadline', detail: '2359E on the last day of the bid period.' }
+    { day: 1, min: 8 * 60, kind: 'deadline', code: 'VAC', short: 'vac move-ups close', label: 'Vacation move-ups close', detail: '' },
+    { day: 4, min: 18 * 60, kind: 'info', code: 'PKG', short: 'bid package out', label: 'Bid package published', detail: 'Bidding opens.' },
+    { day: 11, min: 18 * 60, kind: 'deadline', code: 'BID', short: 'PBS bidding closes', label: 'PBS LINE BIDDING CLOSES', detail: '' },
+    { day: 17, min: 18 * 60, kind: 'info', code: 'LINES', short: 'adjusted lines out', label: 'Adjusted lines viewable', detail: '' },
+    { day: 19, min: 8 * 60, kind: 'deadline', code: 'GOLD', short: 'golden day bids close', label: 'GOLDEN DAY BIDDING CLOSES (reserve)', detail: 'Award out by 1800E.' },
+    { day: 20, min: 7 * 60, kind: 'deadline', code: 'PCS·1', short: 'first PCS run', label: 'First PCS run for next month', detail: 'Runs daily 0700 · 1200 · 1700 · 2200E.' },
+    { day: 'last', min: 23 * 60 + 59, kind: 'deadline', code: 'BANK', short: 'bank deadline', label: 'Bank transactions deadline', detail: '' }
   ];
 
   /* Annual vacation bid schedule (PWA §7 C. 2.) — same calendar dates every
@@ -2439,29 +2437,24 @@ body.act-open { overflow: hidden; }
 
   function vacationEvents(year) {
     const out = [];
-    const vy = 'vacation year 1 Apr ' + year + ' – 31 Mar ' + (year + 1);
     const add = (md, kind, code, short, label, detail, min) => {
       const date = year + '-' + md;
       out.push({ t: E.epochAt(date, min || 0), date, label, detail, kind, code, short, allDay: min == null });
     };
     VACATION_ROUNDS.forEach((r, i) => {
       const prev = VACATION_ROUNDS[i - 1];
-      const span = r.name + ' window: ' + dayMon(r.opens) + ' – ' + dayMon(r.closes) + ', awards ' + dayMon(r.awarded) + '.';
       add(r.opens, 'info', 'VAC' + r.n,
         (prev ? prev.name + ' awarded · ' : '') + r.name + ' vac bid opens',
         (prev ? prev.name + ' vacation awarded; ' : '') + r.name + ' vacation bidding opens',
-        span + ' For ' + vy + '.' + (prev ? '' : ' You bid in the category you hold on 31 Jan.'));
+        'Closes ' + dayMon(r.closes) + '.');
       const closeMin = (VACATION_CLOSE_MIN[year] || {})[r.n];
       add(r.closes, 'deadline', 'VAC' + r.n, r.name + ' vac bid closes',
         r.name.toUpperCase() + ' VACATION BIDDING CLOSES',
-        span + ' For ' + vy + '. ' + (closeMin == null
-          ? 'No closing time published for this round — check the Vacation Bidding Tool, or bid the day before.'
-          : 'Closes ' + E.fmtClock(E.epochAt(year + '-' + r.closes, closeMin)).replace(':', '') + 'E.') +
-        (r.n === 1 ? ' Want 48 hours free before it (PVPP)? Select that in this bid.' : ''), closeMin);
+        'Awards ' + dayMon(r.awarded) + '.' + (closeMin == null ? ' No closing time published.' : '') +
+        (r.n === 1 ? ' PVPP (48h free) is picked in this bid.' : ''), closeMin);
     });
     const last = VACATION_ROUNDS[VACATION_ROUNDS.length - 1];
-    add(last.awarded, 'info', 'VAC' + last.n, last.name + ' vac awarded', last.name + ' vacation awarded',
-      'Last round for ' + vy + '. From here changes go through the monthly vacation move-ups.');
+    add(last.awarded, 'info', 'VAC' + last.n, last.name + ' vac awarded', last.name + ' vacation awarded', 'Last round.');
     return out;
   }
 
@@ -3307,14 +3300,8 @@ body.act-open { overflow: hidden; }
       }
     } else {
       body.appendChild(top);
-      if (isXm) {
-        body.appendChild(el('div', 'day-label', 'EARLIEST MOVABLE X-DAY'));
-        const fig = el('div', 'seg-fig pcs-count', '≥72h');
-        fig.style.color = '#3E9E6B';
-        body.appendChild(fig);
-      }
       // quiet tiles get the rest verdict as their main figure
-      if (restA && !isXm) {
+      if (restA) {
         body.appendChild(el('div', 'day-label', 'PICKUP LEGAL'));
         const fig = el('div', 'seg-fig pcs-count', shownDays + 'd');
         fig.style.color = restColor;
@@ -3324,111 +3311,53 @@ body.act-open { overflow: hidden; }
           pv.style.color = '#E5C33C';
           body.appendChild(pv);
         }
-      } else if (bnd && !isXm) {
-        body.appendChild(el('div', 'day-label', 'REST GATE'));
-        const fig = el('div', 'seg-fig pcs-count', bnd.autoRelease ? 'auto ✓' : (constrained ? '⚠ CALL' : 'ok'));
-        fig.style.color = bnd.autoRelease ? '#3E9E6B' : (constrained ? '#D1352B' : '#3E9E6B');
-        body.appendChild(fig);
       }
     }
     card.appendChild(body);
-    // every cell is tappable — the expanded panel is the scratchpad of detail:
-    // schedule, events, and this date's X-day-move deadline math
+    // every cell is tappable. The opened tile already shows its badges, event
+    // names and figures, so the panel below adds only what is NOT on the tile:
+    // a few short lines, each one something to act on.
     window.Calendar.makeExpandable(card, () => {
       const tapNow = Date.now();
       const amp = el('div');
-      amp.appendChild(el('div', 'amp-head', window.Calendar.DOW_NAMES[window.Calendar.dow(dateStr)] + ' ' + dateStr));
-      if (rec) amp.appendChild(el('div', 'amp-line amp-dim', 'your schedule this day: ' +
-        (rec.type === 'TRIP' && rec.rotation ? 'rotation ' + rec.rotation : (C.TYPE_LABEL[rec.type] || rec.type)) +
-        (rec.overlay ? ' · ' + rec.overlay : '')));
-      if (isXm) {
-        amp.appendChild(el('div', 'amp-line amp-strong', 'Earliest X-day you can still move'));
-        amp.appendChild(el('div', 'amp-line', 'A move awarded at the next PCS run (' +
-          E.fmtDate(xm.nextRun) + ' ' + E.fmtClock(xm.nextRun) + 'E) satisfies the 72-hour rule (§12 M.8.f) from this day forward. X-days before this date can no longer be moved.'));
-      }
-      for (const ev of (evs || [])) {
-        amp.appendChild(el('div', 'amp-line amp-strong', ev.label));
-        amp.appendChild(el('div', 'amp-line', ev.detail));
-        amp.appendChild(el('div', 'amp-line amp-dim', ev.past ? 'passed' : 'countdown: ' + eventCountdown(ev, now)));
-      }
-      // X-day move math for this date (future dates only — the past can't move)
-      if (dateStr > E.fmtDate(tapNow)) {
+      const say = (txt, color, cls) => {
+        const n = el('div', 'amp-line' + (cls ? ' ' + cls : ''), txt);
+        if (color) n.style.color = color;
+        amp.appendChild(n);
+      };
+      const GREEN = '#3E9E6B', RED = '#D1352B', YELLOW = '#E5C33C';
+      amp.appendChild(el('div', 'amp-head', dayText(dateStr)));
+      for (const ev of (evs || [])) if (ev.detail) say(ev.detail);
+      // X-day move deadline: only for an X-day, or any day while no schedule is loaded
+      const isXday = rec && (['XX', 'GOLDEN'].includes(rec.type) || ['XX', 'GOLDEN'].includes(rec.overlay));
+      if (dateStr > E.fmtDate(tapNow) && (isXday || !rec)) {
         const r = window.PCS.xdayMove(dateStr, tapNow, store.bid_periods);
-        amp.appendChild(el('div', 'amp-line amp-strong', 'X-day move deadline:'));
-        if (r.tooLate) {
-          const line = el('div', 'amp-line amp-strong', 'TOO LATE — last run was ' +
-            E.fmtDate(r.lastRun) + ' ' + E.fmtClock(r.lastRun) + 'E');
-          line.style.color = '#D1352B';
-          amp.appendChild(line);
-        } else {
-          const line = el('div', 'amp-line amp-strong', E.fmtDate(r.lastRun) + ' ' +
-            E.fmtClock(r.lastRun) + 'E run (' + r.runsLeft + ' run' + (r.runsLeft === 1 ? '' : 's') + ' left)');
-          line.style.color = '#3E9E6B';
-          amp.appendChild(line);
-        }
-        if (rec && (rec.type === 'GOLDEN' || rec.overlay === 'GOLDEN')) {
-          amp.appendChild(el('div', 'amp-line', '⚠ golden day: moving it forfeits golden protection'));
-        }
-        if (r.lastSix) amp.appendChild(el('div', 'amp-line amp-dim',
-          'last six days of bid period — no moves in/out during PBS award window'));
+        if (r.tooLate) say('X-move: too late', RED, 'amp-strong');
+        else say('X-move: submit before ' + timeText(r.lastRun), GREEN, 'amp-strong');
+        if (rec && (rec.type === 'GOLDEN' || rec.overlay === 'GOLDEN')) say('Moving it loses golden status');
+        if (r.lastSix) say('Last 6 days: no moves during the PBS award', null, 'amp-dim');
       }
-      // REST lens — the 30-in-168 story for this day
+      // rest clock: what a pickup starting here needs
       if (restA) {
-        amp.appendChild(el('div', 'amp-line amp-strong', 'Rest clock (30-in-168):'));
-        const line = el('div', 'amp-line', 'a pickup starting here is LEGAL for ' +
-          restA.fullDays + ' full day' + (restA.fullDays === 1 ? '' : 's') +
-          ' · ' + offRem + ' off day' + (offRem === 1 ? '' : 's') + ' left in this block');
-        line.style.color = restColor;
-        amp.appendChild(line);
-        if (offRem > 0 && offRem < restA.fullDays) amp.appendChild(el('div', 'amp-line amp-dim',
-          'days beyond the block land on LC — legal to fly, but they are work days: no premium value'));
-        if (restA.fresh) amp.appendChild(el('div', 'amp-line amp-dim',
-          'fully rested — the 138h window runs from your actual report, so 6 days always fit; ' +
-          'a 7-day fits only off a late report with early day-7 duty'));
-        if (restA.marginal) amp.appendChild(el('div', 'amp-line', 'day-' + restA.marginal.day +
-          ' works too if its duty starts before ' + E.fmtClock(restA.marginal.by) + ' on ' + E.fmtDate(restA.marginal.by)));
-        if (restA.reportAfter) amp.appendChild(el('div', 'amp-line',
-          'report no earlier than ' + E.fmtClock(restA.reportAfter) + ' — that’s when the 30h rest completes'));
+        if (restA.marginal) say('Day ' + restA.marginal.day + ' fits if duty starts before ' + timeText(restA.marginal.by));
+        if (restA.reportAfter) say('Report no earlier than ' + timeText(restA.reportAfter));
         const ob = restCtx.byOffStart[dateStr];
         if (ob && !ob.autoRelease && ob.withCall.fullDays > ob.baseline.fullDays) {
-          const fix = el('div', 'amp-line', 'capped by the on-call day before — 0600 release on ' +
-            ob.lcDate + ' (call Crew Sked, 23 S.7) lifts this to ' + ob.withCall.fullDays + 'd');
-          fix.style.color = '#E5C33C';
-          amp.appendChild(fix);
+          say('0600 release on ' + dayText(ob.lcDate) + ' makes this ' + ob.withCall.fullDays + 'd', YELLOW);
         }
-        if (ob && ob.autoRelease) amp.appendChild(el('div', 'amp-line amp-dim',
-          'golden/hard day leads this block — automatic 0600 release the day before (23 S.8)'));
       }
+      // last on-call day before an off block: the one call worth making
       if (bnd) {
-        amp.appendChild(el('div', 'amp-line amp-strong', 'Last on-call day before off block ' +
-          bnd.offStart + ' (' + bnd.offLen + ' days):'));
-        if (bnd.autoRelease) {
-          const line = el('div', 'amp-line', 'hard day next — automatic release 0600 (23 S.8); ' +
-            bnd.withCall.fullDays + '-day pickups legal from ' + bnd.offStart);
-          line.style.color = '#3E9E6B';
-          amp.appendChild(line);
-        } else {
-          const bad = el('div', 'amp-line', 'no call → rest only starts when this day ends → pickups from ' +
-            bnd.offStart + ' capped at ' + bnd.baseline.fullDays + 'd');
-          bad.style.color = constrained ? '#D1352B' : '#EDF1F8';
-          amp.appendChild(bad);
-          if (constrained) {
-            const good = el('div', 'amp-line', 'CALL Crew Sked: 0600 release (23 S.7) or assigned rest ' +
-              '(23 S.5.f) → up to ' + bnd.withCall.fullDays + 'd legal · earlier rest = earlier legality');
-            good.style.color = '#3E9E6B';
-            amp.appendChild(good);
-          }
+        if (bnd.autoRelease) say('Auto release 0600: ' + bnd.withCall.fullDays + 'd from ' + dayText(bnd.offStart), GREEN);
+        else if (constrained) {
+          say('No call: ' + bnd.baseline.fullDays + 'd from ' + dayText(bnd.offStart), RED);
+          say('Call Crew Sked, 0600 release (23 S.7): ' + bnd.withCall.fullDays + 'd', GREEN);
         }
         if (bnd.gsLaunch) {
-          amp.appendChild(el('div', 'amp-line amp-strong', 'GS launch day:'));
-          amp.appendChild(el('div', 'amp-line', 'standing GS + report <18h notice today = 1st duty period ' +
-            'premium (23 U.1.c) · days landing on X = premium · rest clock allows ' + bnd.gsLaunch.fullDays + 'd from here'));
-          if (!bnd.autoRelease) amp.appendChild(el('div', 'amp-line amp-dim',
-            'trade-off: taking the 0600 release ends today’s GS window — pick the play'));
+          say('GS on <18h notice = premium · ' + bnd.gsLaunch.fullDays + 'd legal');
+          if (!bnd.autoRelease) say('0600 release ends the GS window', null, 'amp-dim');
         }
       }
-      if (restA || bnd) amp.appendChild(el('div', 'amp-line amp-dim',
-        'planning aid — day-level model; crew tracking is authoritative'));
       return amp;
     });
     return card;
